@@ -1,43 +1,111 @@
-<!DOCTYPE html>
-<html lang="en">
+{% extends "base.html" %}
 
-    <head>
-        <meta charset="UTF-8">
-        <title>DermaPredict</title>
-        <link rel="stylesheet" href="{{ url_for('static', filename='css/default.css') }}">
-        <link rel="stylesheet" href="{{ url_for('static', filename='css/landing-page.css') }}">
-    </head>
-    <body class="content-wrapper column-content column-center">
+{% block content %}
+<section class="container hero">
+    <div>
+        <p class="eyebrow">Free resume checker</p>
+        <h1 class="hero-title" aria-label="Get past the résumé robots.">
+            {%- set words = ["Get", "past", "the", "résumé"] -%}
+            {%- set delay = namespace(i=0) -%}
+            {%- for word in words -%}
+                <span class="letter" style="animation-delay: {{ '%.2f' % (delay.i * 0.08) }}s" aria-hidden="true">{{ word }}</span>{{ " " }}
+                {%- set delay.i = delay.i + 1 -%}
+            {%- endfor -%}
+            <em class="letter" style="animation-delay: {{ '%.2f' % (delay.i * 0.08) }}s" aria-hidden="true">robots.</em>
+        </h1>
+        <p class="hero-lede">
+            Most companies filter resumes with an Applicant Tracking System before a person ever reads them.
+            Upload yours to see what the software sees &mdash; and how to fix it.
+        </p>
+        <ul class="feature-list">
+            <li><span class="feature-num">1</span><span><strong>A score out of 100</strong> across contact details, sections and content quality.</span></li>
+            <li><span class="feature-num">2</span><span><strong>Specific fixes</strong>, ranked by how many points they're worth.</span></li>
+            <li><span class="feature-num">3</span><span><strong>Job matching</strong> &mdash; paste a job posting to see which keywords you're missing.</span></li>
+        </ul>
+    </div>
 
-        <div id="warning-message" class="content-wrapper row-content row-center">
-            PLEASE REMEMBER THAT THIS IS JUST A BETA VERSION
+    <form class="card upload-card" id="upload" action="{{ url_for('analyze_resume') }}" method="post" enctype="multipart/form-data">
+        <h2>Check your resume</h2>
+        <p class="sub">Takes a few seconds. No sign-up needed.</p>
+
+        <label class="dropzone" id="dropzone" for="resume-file">
+            <span class="dropzone-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+            </span>
+            <span class="dropzone-title" id="dropzone-title">Drop your resume here, or click to browse</span>
+            <span class="dropzone-hint" id="dropzone-hint">PDF only &middot; up to {{ max_mb }} MB</span>
+            <input type="file" id="resume-file" name="file" accept=".pdf,application/pdf" required>
+        </label>
+
+        <div class="field">
+            <label class="field-label" for="job-description">
+                Job description <span class="optional">Optional</span>
+            </label>
+            <textarea id="job-description" name="job_description" maxlength="20000"
+                      placeholder="Paste the job posting to check keyword match…"></textarea>
+            <p class="field-hint">We'll compare the posting's key terms against your resume.</p>
         </div>
 
-        <br>
-
-        <div id="landing-page-content-wrapper" class="content-wrapper column-content column-center">
-            <div id="animated-title-wrapper" class="content-wrapper column-content column-center">
-                <div class="content-wrapper row-content row-center">
-                    <span id="letter-1" class="animated-title-letter">P</span>
-                    <span id="letter-2" class="animated-title-letter">e</span>
-                    <span id="letter-3" class="animated-title-letter">t</span>
-                    <span id="letter-4" class="animated-title-letter">e</span>
-                    <span id="letter-5" class="animated-title-letter">r</span>
-                    <span id="letter-6" class="animated-title-letter">A</span>
-                    <span id="letter-7" class="animated-title-letter">T</span>
-                    <span id="letter-8" class="animated-title-letter">S</span>
-                </div>
-                <div id="landing-page-secondary-heading">
-                    <div>A free-to-use ATS checker</div>
-                </div>
-            </div>
-
-            
-            <div class="button-container">
-                <a href="/cv-upload">
-                    <button id="button-get-started">Get Started!</button>
-                </a>
-            </div>
+        <div class="upload-actions">
+            <button type="submit" class="btn btn-primary" id="submit-btn" disabled>
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="submit-label">Analyze my resume</span>
+            </button>
         </div>
-    </body>
-</html>
+        <p class="privacy-note">Your file is analyzed in memory and never stored.</p>
+    </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    const form = document.getElementById("upload");
+    const zone = document.getElementById("dropzone");
+    const input = document.getElementById("resume-file");
+    const title = document.getElementById("dropzone-title");
+    const hint = document.getElementById("dropzone-hint");
+    const submit = document.getElementById("submit-btn");
+    const label = document.getElementById("submit-label");
+    const maxBytes = {{ max_mb }} * 1024 * 1024;
+
+    function update() {
+        const file = input.files[0];
+        zone.classList.toggle("has-file", !!file);
+        if (!file) {
+            title.textContent = "Drop your resume here, or click to browse";
+            hint.textContent = "PDF only · up to {{ max_mb }} MB";
+            submit.disabled = true;
+            return;
+        }
+        const tooBig = file.size > maxBytes;
+        const notPdf = !/\.pdf$/i.test(file.name);
+        title.textContent = file.name;
+        hint.textContent = notPdf ? "That isn't a PDF — please choose a .pdf file"
+            : tooBig ? "File is larger than {{ max_mb }} MB"
+            : (file.size / 1024).toFixed(0) + " KB · ready to analyze";
+        submit.disabled = tooBig || notPdf;
+    }
+
+    input.addEventListener("change", update);
+    ["dragenter", "dragover"].forEach(e => zone.addEventListener(e, ev => {
+        ev.preventDefault(); zone.classList.add("is-dragover");
+    }));
+    ["dragleave", "drop"].forEach(e => zone.addEventListener(e, () => zone.classList.remove("is-dragover")));
+    zone.addEventListener("drop", ev => {
+        ev.preventDefault();
+        if (ev.dataTransfer.files.length) { input.files = ev.dataTransfer.files; update(); }
+    });
+    form.addEventListener("submit", () => {
+        submit.disabled = true;
+        submit.classList.add("is-loading");
+        label.textContent = "Analyzing…";
+    });
+    window.addEventListener("pageshow", () => {
+        submit.classList.remove("is-loading");
+        label.textContent = "Analyze my resume";
+        update();
+    });
+})();
+</script>
+{% endblock %}

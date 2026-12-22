@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}PeterATS — Free Resume ATS Checker{% endblock %}</title>
+    <meta name="description" content="{% block description %}Check how well your resume will perform in applicant tracking systems. Get a score, a detailed report and tips — free, no sign-up.{% endblock %}">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a2030'/%3E%3Ctext x='16' y='22' font-size='16' font-family='Georgia' font-weight='700' text-anchor='middle' fill='%23f5f0e8'%3EP%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <a class="brand" href="{{ url_for('home') }}" id="brand-home">
+                <span class="brand-mark" aria-hidden="true">P<span>.</span></span>
+                PeterATS
+            </a>
+            {% block header_action %}
+            <a class="header-link" href="https://github.com/peterzee-tsien/PeterATS" id="link-github">GitHub</a>
+            {% endblock %}
+        </div>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            PeterATS is a free, open-source checker. Results are guidance, not a guarantee &mdash; every ATS works a little differently.
+        </div>
+    </footer>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
