@@ -1,30 +1,138 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Classification Result</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/default.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/result.css') }}">
-</head>
-<body>
-    <div id="warning-message" class="content-wrapper row-content row-center">
+{% extends "base.html" %}
+{% block title %}Your ATS report ({{ report.score }}/100) — PeterATS{% endblock %}
 
+{% block header_action %}
+<a class="header-link" href="{{ url_for('home') }}#upload" id="link-check-another">Check another resume</a>
+{% endblock %}
+
+{% macro icon(status) -%}
+{%- if status == "pass" -%}✓{%- elif status == "warn" -%}!{%- else -%}✕{%- endif -%}
+{%- endmacro %}
+
+{% macro pts(value) -%}
+{{ value|int if value == value|int else value }}
+{%- endmacro %}
+
+{% block content %}
+{% set grade_class = "grade-" ~ report.grade|lower|replace(" ", "-") %}
+{% set counts = report.counts() %}
+<div class="container results">
+    <div class="results-head">
+        <div>
+            <h1>Your ATS report</h1>
+            <p class="results-file">{{ filename }}</p>
+        </div>
     </div>
 
-    <div id="results-container" class="content-wrapper column-content column-center flex-gap-40">
-        <h2>Report on your CV</h2>
+    {% if not report.readable %}
+    <div class="alert" role="alert" id="alert-unreadable">
+        <strong>Heads up:</strong>
+        <span>We could only read {{ report.word_count }} words from this PDF. If it's a scan or an image, export your resume from Word, Google Docs or similar as a text-based PDF and try again.</span>
+    </div>
+    {% endif %}
 
-        <div id="results-wrapper" class="content-wrapper column-content column-center flex-gap-10">
-            {% if result is defined %}
-                <div>{{ result }}</div>
-            {% else %}
-                <div>No result available.</div>
+    <section class="card overview" aria-labelledby="score-heading">
+        <div class="score-ring {{ grade_class }}" style="--value: {{ report.score }}" id="score-ring">
+            <div>
+                <h2 id="score-heading" class="visually-hidden">Overall score</h2>
+                <div class="score-value">{{ report.score }}</div>
+                <div class="score-label">out of 100</div>
+                <div class="grade-chip">{{ report.grade }}</div>
+            </div>
+        </div>
+        <div>
+            <p class="overview-summary">{{ report.summary }}</p>
+            <div class="category-bars">
+                {% for cat in report.categories %}
+                <div>
+                    <div class="category-bar-head">
+                        <span>{{ cat.name }}</span>
+                        <span>{{ pts(cat.earned) }} / {{ cat.possible }}</span>
+                    </div>
+                    <div class="bar"><span style="--w: {{ cat.percent }}%"></span></div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="stats">
+                <span><b>{{ counts.pass }}</b> passed</span>
+                <span><b>{{ counts.warn }}</b> to improve</span>
+                <span><b>{{ counts.fail }}</b> missing</span>
+                <span><b>{{ report.word_count }}</b> words</span>
+                <span><b>{{ report.page_count }}</b> page{{ "s" if report.page_count != 1 }}</span>
+            </div>
+        </div>
+    </section>
+
+    {% if report.top_fixes %}
+    <section class="section" aria-labelledby="fixes-heading">
+        <h2 class="section-title" id="fixes-heading">Top fixes <small>biggest impact first</small></h2>
+        <div class="fixes">
+            {% for c in report.top_fixes %}
+            <article class="card fix">
+                <span class="fix-points">+{{ pts(c.weight - c.earned) }} points</span>
+                <h3>{{ c.name }}</h3>
+                <p>{{ c.tip or c.detail }}</p>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if report.keyword_match %}
+    {% set km = report.keyword_match %}
+    <section class="section" aria-labelledby="keywords-heading">
+        <h2 class="section-title" id="keywords-heading">Job match <small>keywords from the posting</small></h2>
+        <div class="card keywords">
+            <div class="keyword-head">
+                <div class="keyword-score">{{ km.score }}%</div>
+                <div style="flex: 1">
+                    <p>Your resume contains <b>{{ km.matched|length }}</b> of the <b>{{ km.keywords|length }}</b> key terms we found in the job description.
+                    {% if km.missing %}Add the missing ones where they honestly apply.{% endif %}</p>
+                    <div class="bar"><span style="--w: {{ km.score }}%; background: var(--pass)"></span></div>
+                </div>
+            </div>
+            {% if km.missing %}
+            <div class="chip-group">
+                <h4>Missing</h4>
+                <div class="chips">{% for k in km.missing %}<span class="chip chip-missing">{{ k }}</span>{% endfor %}</div>
+            </div>
+            {% endif %}
+            {% if km.matched %}
+            <div class="chip-group">
+                <h4>Found in your resume</h4>
+                <div class="chips">{% for k in km.matched %}<span class="chip chip-matched">{{ k }}</span>{% endfor %}</div>
+            </div>
             {% endif %}
         </div>
+    </section>
+    {% endif %}
 
-        <a href="/">
-            <button>Go Back</button>
-        </a>
+    <section class="section" aria-labelledby="details-heading">
+        <h2 class="section-title" id="details-heading">Full breakdown</h2>
+        {% for cat in report.categories %}
+        <div class="card check-group">
+            <div class="check-group-head">
+                <h3>{{ cat.name }}</h3>
+                <span>{{ pts(cat.earned) }} / {{ cat.possible }} pts</span>
+            </div>
+            {% for c in cat.checks %}
+            <div class="check check-{{ c.status }}" id="check-{{ c.key }}">
+                <span class="check-icon" aria-label="{{ c.status }}">{{ icon(c.status) }}</span>
+                <div>
+                    <div class="check-name">{{ c.name }}</div>
+                    <div class="check-detail">{{ c.detail }}</div>
+                    {% if c.tip %}<div class="check-tip">{{ c.tip }}</div>{% endif %}
+                </div>
+                <span class="check-points">{{ pts(c.earned) }} / {{ c.weight }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </section>
+
+    <div class="results-actions">
+        <a class="btn btn-primary" href="{{ url_for('home') }}#upload" id="btn-check-another">Check another resume</a>
+        <button class="btn btn-ghost" type="button" onclick="window.print()" id="btn-print">Print / save report</button>
     </div>
-</body>
-</html>
+</div>
+{% endblock %}
